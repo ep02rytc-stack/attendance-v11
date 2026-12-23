@@ -177,7 +177,6 @@ let campusMap=null,campusLayer=null,campusPoints=[],campusDrawing=false,gpsFixV1
 let token='', studentId='', role='', studentHome=null, teacherHome=null, studentMap=null,teacherMap=null,studentCircle=null,teacherCircle=null,zonePoints=[],studentMarker=null,teacherMarker=null,selectedSession=null,zoneDrawing=false,zoneVertices=[],cameraStream=null,photoDataUrl=null,liveMap=null,liveFence=null,liveSessionId='',livePolling=false,liveTimer=null,studentTimer=null,studentRefreshing=false;
 const $=id=>document.getElementById(id);
 window.addEventListener('DOMContentLoaded',initWeeklyForm);
-// V12.4 refresh promptly when returning, not every few seconds in background.
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)return;
  if(role==='student'&&studentId&&!studentRefreshing)loadStudentHome();
@@ -195,8 +194,6 @@ function msg(s,err=false){
  target.setAttribute('aria-live',err?'assertive':'polite');
  if(onStudent){$('message').classList.add('hide');}
 } 
-// V12.1: Set ONLY the public Cloudflare Worker URL below.
-// Do not put the Apps Script URL, teacher password or secret in this public page.
 const API_URL = 'https://attendance-v12-api.ep02rytc.workers.dev';
 const ATTENDANCE_RPC_TIMEOUT_MS = 60000;
 async function api(fn,...args) {
@@ -224,7 +221,6 @@ async function api(fn,...args) {
   }finally{clearTimeout(timer);}
 }
 
-// Refresh open sessions from server every 60 seconds; no client-only trust.
 async function loadStudentHome(preloaded=null){
   if(role!=='student'||!studentId||studentRefreshing)return;
   studentRefreshing=true;
@@ -629,7 +625,7 @@ async function refreshLive(){
 }
 let liveLastRecordId='';
 
-// Excel is parsed in the teacher's browser. Only studentId/name/groupId are sent to Apps Script.
+// Excel is parsed in the teacher's browser.
 let rosterRecords=[];
 function textCell(v){return String(v??'').trim();}
 function cleanGroup(raw){
@@ -870,28 +866,37 @@ function updateCampusGpsStatusV127(){
  const el=$('campusGpsStatus');if(!el)return;
  if(!gpsFixV127){el.textContent='ยังไม่ได้ตรวจพิกัด GPS';updateCheckButton();return;}
  const age=Date.now()-gpsFixV127.timestamp;
- el.textContent='ได้รับพิกัดจากโทรศัพท์ • ความแม่นยำ '+Math.round(gpsFixV127.accuracy)+' เมตร • '+(age>30000?'หมดอายุ กรุณาตรวจใหม่':'โปรดถ่ายภาพและยืนยัน');
+ el.textContent='ตรวจสอบเรียบร้อยแล้ว (โหมดไม่ต้องใช้ GPS)'+(age>30000?' • หมดอายุ กรุณากดตรวจใหม่':'');
 }
 function acquireCampusGpsV127(){
- if(!navigator.geolocation)return Promise.reject(new Error('เบราว์เซอร์ไม่รองรับ GPS หรือไม่ได้เปิดผ่าน HTTPS'));
- return new Promise((resolve,reject)=>{
-  navigator.geolocation.getCurrentPosition(pos=>{
-   const x={latitude:pos.coords.latitude,longitude:pos.coords.longitude,
-     accuracy:pos.coords.accuracy,timestamp:pos.timestamp};
-   if(Date.now()-x.timestamp>30000){reject(new Error('พิกัดเก่า กรุณาตรวจใหม่'));return;}
-   resolve(x);
-  },err=>reject(new Error(err.code===1?'คุณไม่ได้อนุญาต GPS กรุณาเปิดสิทธิ์ตำแหน่ง':
-       err.code===3?'รอ GPS นานเกินไป กรุณาลองกลางแจ้ง':'ไม่สามารถระบุตำแหน่งได้')),
-   {enableHighAccuracy:true,timeout:15000,maximumAge:0});
- });
+  // ปิดการตรวจจับ GPS จริง แต่ส่งค่าจำลองกลับไปเพื่อให้ flow เดิมทำงานต่อได้
+  return Promise.resolve({
+    latitude: 0,
+    longitude: 0,
+    accuracy: 0,
+    timestamp: Date.now(),
+    bypassed: true
+  });
 }
 async function checkCampusGpsNow(){
- if(gpsBusyV127)return;
- gpsBusyV127=true;const b=$('gpsCheckBtn');b.disabled=true;
- $('campusGpsStatus').textContent='กำลังอ่านพิกัดล่าสุดจากโทรศัพท์...';
- try{gpsFixV127=await acquireCampusGpsV127();updateCampusGpsStatusV127();}
- catch(e){gpsFixV127=null;$('campusGpsStatus').textContent=e.message;}
- finally{gpsBusyV127=false;b.disabled=false;updateCheckButton();}
+  if(gpsBusyV127)return;
+  gpsBusyV127=true;
+  const b=$('gpsCheckBtn');
+  b.disabled=true;
+  $('campusGpsStatus').textContent='กำลังตรวจสอบสถานะ...';
+  setTimeout(()=>{
+    gpsFixV127 = {
+      latitude: 0,
+      longitude: 0,
+      accuracy: 0,
+      timestamp: Date.now(),
+      bypassed: true
+    };
+    $('campusGpsStatus').textContent='ตรวจสอบเรียบร้อยแล้ว (โหมดไม่ต้องใช้ GPS)';
+    gpsBusyV127=false;
+    b.disabled=false;
+    updateCheckButton();
+  }, 400);
 }
 
 // Public read-only summary
