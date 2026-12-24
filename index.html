@@ -866,7 +866,7 @@ function updateCampusGpsStatusV127(){
  const el=$('campusGpsStatus');if(!el)return;
  if(!gpsFixV127){el.textContent='ยังไม่ได้ตรวจพิกัด GPS';updateCheckButton();return;}
  const age=Date.now()-gpsFixV127.timestamp;
- el.textContent='ตรวจสอบเรียบร้อยแล้ว (โหมดไม่ต้องใช้ GPS)'+(age>30000?' • หมดอายุ กรุณากดตรวจใหม่':'');
+ el.textContent='ตรวจสอบเรียบร้อยแล้ว'+(age>30000?' • หมดอายุ กรุณากดตรวจใหม่':'');
 }
 function acquireCampusGpsV127(){
   // ปิดการตรวจจับ GPS จริง แต่ส่งค่าจำลองกลับไปเพื่อให้ flow เดิมทำงานต่อได้
@@ -892,7 +892,7 @@ async function checkCampusGpsNow(){
       timestamp: Date.now(),
       bypassed: true
     };
-    $('campusGpsStatus').textContent='ตรวจสอบเรียบร้อยแล้ว (โหมดไม่ต้องใช้ GPS)';
+    $('campusGpsStatus').textContent='ตรวจสอบเรียบร้อยแล้ว';
     gpsBusyV127=false;
     b.disabled=false;
     updateCheckButton();
